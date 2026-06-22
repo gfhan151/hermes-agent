@@ -812,6 +812,9 @@ def _looks_like_chatty_line_for_weixin(line: str) -> bool:
         return False
     if stripped.startswith((">", "-", "*", "【", "#", "|")):
         return False
+    # Lines starting with emoji (U+1F300+) are formatted content, not chatty
+    if stripped and ord(stripped[0]) >= 0x1F300:
+        return False
     if _TABLE_RULE_RE.match(stripped):
         return False
     if re.match(r"^\*\*[^*]+\*\*$", stripped):

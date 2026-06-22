@@ -2548,6 +2548,12 @@ class BasePlatformAdapter(ABC):
             await self._run_processing_hook("on_processing_start", event)
 
             # Call the handler (this can take a while with tool calls)
+            try:
+                from gateway.knowledge import enrich_text_with_knowledge
+                event.text = enrich_text_with_knowledge(event.text)
+            except Exception as exc:
+                logger.warning("[%s] knowledge enrichment skipped: %s", self.name, exc)
+
             response = await self._message_handler(event)
             
             # Send response if any.  A None/empty response is normal when

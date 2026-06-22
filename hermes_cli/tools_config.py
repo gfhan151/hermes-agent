@@ -61,6 +61,7 @@ CONFIGURABLE_TOOLSETS = [
     ("tts",             "🔊 Text-to-Speech",            "text_to_speech"),
     ("skills",          "📚 Skills",                    "list, view, manage"),
     ("todo",            "📋 Task Planning",             "todo"),
+    ("knowledge",       "📚 Team Knowledge Base",       "create_knowledge_draft, create_image_knowledge_draft, list_pending_knowledge_drafts, confirm_knowledge_draft, delete_knowledge_source"),
     ("memory",          "💾 Memory",                    "persistent memory across sessions"),
     ("session_search",  "🔎 Session Search",            "search past conversations"),
     ("clarify",         "❓ Clarifying Questions",      "clarify"),

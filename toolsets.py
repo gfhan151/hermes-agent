@@ -163,6 +163,18 @@ TOOLSETS = {
         "includes": []
     },
     
+    "knowledge": {
+        "description": "Team knowledge base tools for creating, listing, confirming, and deleting knowledge",
+        "tools": [
+            "create_knowledge_draft",
+            "create_image_knowledge_draft",
+            "list_pending_knowledge_drafts",
+            "confirm_knowledge_draft",
+            "delete_knowledge_source",
+        ],
+        "includes": []
+    },
+    
     "memory": {
         "description": "Persistent memory across sessions (personal notes + user profile)",
         "tools": ["memory"],

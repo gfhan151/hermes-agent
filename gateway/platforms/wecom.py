@@ -120,6 +120,40 @@ def _coerce_list(value: Any) -> List[str]:
     return [str(value).strip()] if str(value).strip() else []
 
 
+def _coerce_bool(value: Any, default: bool = False) -> bool:
+    """Coerce config/env values into a boolean."""
+    if value is None:
+        return default
+    if isinstance(value, bool):
+        return value
+    normalized = str(value).strip().lower()
+    if normalized in {"1", "true", "yes", "on"}:
+        return True
+    if normalized in {"0", "false", "no", "off"}:
+        return False
+    return default
+
+
+def _coerce_patterns(value: Any) -> List[str]:
+    """Coerce regex pattern config/env values into a string list."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        raw = value.strip()
+        if not raw:
+            return []
+        try:
+            loaded = json.loads(raw)
+        except Exception:
+            loaded = None
+        if isinstance(loaded, list):
+            return [str(item).strip() for item in loaded if str(item).strip()]
+        return [item.strip() for item in raw.splitlines() if item.strip()]
+    if isinstance(value, (list, tuple, set)):
+        return [str(item).strip() for item in value if str(item).strip()]
+    return [str(value).strip()] if str(value).strip() else []
+
+
 def _normalize_entry(raw: str) -> str:
     """Normalize allowlist entries such as ``wecom:user:foo``."""
     value = str(raw).strip()
@@ -164,6 +198,20 @@ class WeComAdapter(BasePlatformAdapter):
         self._group_policy = str(extra.get("group_policy") or os.getenv("WECOM_GROUP_POLICY", "open")).strip().lower()
         self._group_allow_from = _coerce_list(extra.get("group_allow_from") or extra.get("groupAllowFrom"))
         self._groups = extra.get("groups") if isinstance(extra.get("groups"), dict) else {}
+        require_mention_value = (
+            extra["require_mention"]
+            if "require_mention" in extra
+            else extra.get("requireMention", os.getenv("WECOM_REQUIRE_MENTION"))
+        )
+        self._require_mention = _coerce_bool(require_mention_value, default=False)
+        mention_patterns_value = (
+            extra["mention_patterns"]
+            if "mention_patterns" in extra
+            else extra.get("mentionPatterns", os.getenv("WECOM_MENTION_PATTERNS"))
+        )
+        self._mention_patterns = [
+            re.compile(pattern) for pattern in _coerce_patterns(mention_patterns_value)
+        ]
 
         self._session: Optional["aiohttp.ClientSession"] = None
         self._ws: Optional["aiohttp.ClientWebSocketResponse"] = None
@@ -508,6 +556,10 @@ class WeComAdapter(BasePlatformAdapter):
         self._remember_chat_req_id(chat_id, self._payload_req_id(payload))
 
         text, reply_text = self._extract_text(body)
+        mentioned = self._message_mentions_bot(text, body)
+        if is_group and self._require_mention and not mentioned:
+            logger.debug("[%s] Group %s message skipped because bot was not mentioned", self.name, chat_id)
+            return
         # Strip leading @mention in group chats so slash commands like
         # "@BotName /approve" are correctly recognized as "/approve".
         # Mirrors what the Telegram adapter does (re.sub @botname).
@@ -858,6 +910,18 @@ class WeComAdapter(BasePlatformAdapter):
                 return value
         wildcard = self._groups.get("*")
         return wildcard if isinstance(wildcard, dict) else {}
+
+    def _message_mentions_bot(self, text: str, body: Dict[str, Any]) -> bool:
+        """Return whether an inbound group message explicitly addresses this bot."""
+        for key in ("is_in_at_list", "isInAtList", "mentioned", "is_at", "isAt"):
+            value = body.get(key)
+            if isinstance(value, bool):
+                return value
+
+        if text and self._mention_patterns:
+            return any(pattern.search(text) for pattern in self._mention_patterns)
+
+        return bool(text and re.match(r"^@\S+", text))
 
     def _remember_reply_req_id(self, message_id: str, req_id: str) -> None:
         normalized_message_id = str(message_id or "").strip()
